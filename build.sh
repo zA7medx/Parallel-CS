@@ -36,4 +36,6 @@ else
   $CXX $COMMON -Wno-unknown-pragmas -O0 -g $SRC $LINK -o build/nbody-debug
   echo "   (sanitizers not available with this compiler; plain debug build)"
 fi
+echo "== race-lab (Assignment 2)"
+$CXX $COMMON -O2 $NATIVE -fopenmp tools/race_lab.cpp src/nbody.cpp $LINK -o build/race-lab
 ls -1 build

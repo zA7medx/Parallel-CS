@@ -1,3 +1,4 @@
+// Command-line driver: runs one configuration, times only the step loop, prints one CSV line per repeat.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -27,11 +28,11 @@ struct Options {
     int chunk = 0;
     int repeats = 1;
     bool check = false;
-    double tol = -1.0;
+    double tol = -1.0;          // the group must choose this (see README); no default on purpose
     bool csv = false;
     bool csv_header = false;
     bool info = false;
-    std::string snapshot;
+    std::string snapshot;       // positions per frame (for the animation); timing is then not valid
     int snapshot_every = 10;
     nb::Params params;
 };
@@ -42,6 +43,7 @@ const char* variant_name(nb::Variant v) {
         case nb::Variant::Unsafe: return "unsafe";
         case nb::Variant::Critical: return "critical";
         case nb::Variant::Atomic: return "atomic";
+        case nb::Variant::Lock: return "lock";
         case nb::Variant::Reduction: return "reduction";
     }
     return "?";
@@ -53,7 +55,7 @@ void usage() {
         "  --n N               number of bodies (default 2000)\n"
         "  --steps S           time steps (default 100)\n"
         "  --seed K            seed of the input generator (default 12345)\n"
-        "  --variant V         seq | unsafe | critical | atomic | reduction (default seq)\n"
+        "  --variant V         seq | unsafe | critical | atomic | lock | reduction (default seq)\n"
         "  --grain G           body | pair: how often the shared total is updated (default body)\n"
         "  --threads T         number of OpenMP threads (OpenMP build only)\n"
         "  --schedule S        static | dynamic | guided (default static), --chunk C\n"
@@ -103,6 +105,7 @@ bool parse(int argc, char** argv, Options& o) {
             else if (v == "unsafe") o.variant = nb::Variant::Unsafe;
             else if (v == "critical") o.variant = nb::Variant::Critical;
             else if (v == "atomic") o.variant = nb::Variant::Atomic;
+            else if (v == "lock") o.variant = nb::Variant::Lock;
             else if (v == "reduction") o.variant = nb::Variant::Reduction;
             else { std::fprintf(stderr, "unknown variant: %s\n", v.c_str()); return false; }
         } else { std::fprintf(stderr, "unknown option: %s\n", a.c_str()); return false; }

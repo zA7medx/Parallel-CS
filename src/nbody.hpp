@@ -13,6 +13,7 @@ enum class Variant {
     Unsafe,     // shared total updated with no protection: a data race, for demonstration only
     Critical,   // updates inside an OpenMP critical section
     Atomic,     // updates with an OpenMP atomic operation
+    Lock,       // updates between omp_set_lock / omp_unset_lock (an explicit lock)
     Reduction   // private partial sums combined by an OpenMP reduction
 };
 

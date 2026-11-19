@@ -18,6 +18,22 @@ Direct-summation N-body simulation with softened gravity and a leapfrog integrat
 | `tools/bench.py` | Runs a grid of configurations, repeats each, writes a CSV and prints medians |
 | `tools/profile_phases.cpp` | Time of the force loop against the three short update loops (a separate program; it does not change the benchmark) |
 | `tools/stage1_results.py` | Tables and figures from the members' run-kit results (needs Python 3 with matplotlib) |
+| `tools/race_lab.cpp` | Assignment 2: two more race conditions (Newton's-third-law accelerations, a close-pair counter), each with critical, atomic, lock and reduction fixes |
+| `tools/run_a2.py`, `Run-A2-Windows.bat` | Assignment 2: runs every experiment on 1, 2, 4, 8 threads and writes the raw CSVs |
+| `tools/a2_results.py` | Assignment 2: summary table and figures from the raw CSVs |
+| `bin/windows-x64/nbody-omp.exe`, `race-lab.exe` | Prebuilt OpenMP builds for Windows (g++ 15.1.0, `-O2 -fno-math-errno -fopenmp`, static) |
+
+## Assignment 2: race conditions and synchronisation
+
+The OpenMP build has five ways of handling the shared potential-energy total: `unsafe` (a data race, for demonstration only), `critical`, `atomic`, `lock` and `reduction`. `--grain body` updates the total once per body, `--grain pair` once per pair (N² times per step), which makes the cost of each method visible. `race-lab` holds two more races of the force step.
+
+```
+build/nbody-omp --variant unsafe --grain pair --threads 4 --n 2000 --steps 20 --repeats 10 --check --tol 1e-9
+build/race-lab --n 2000 --reps 5 --threads 1,2,4,8
+python tools/run_a2.py --out results-a2/<name>            # every experiment (about 15 minutes)
+python tools/a2_results.py --in results-a2/<name> --out figures
+Run-A2-Windows.bat                                        # the same with the prebuilt binaries (needs Python 3)
+```
 
 ## Stage 1 run kit
 

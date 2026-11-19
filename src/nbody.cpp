@@ -2,6 +2,10 @@
 
 #include <cmath>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 namespace nb {
 
 bool openmp_enabled() {
@@ -166,6 +170,47 @@ static double accel_atomic(System& s, const Params& p) {
     return 0.5 * pot;
 }
 
+// Same as critical, but with an explicit OpenMP lock object (the handout's "locks").
+template <Grain G>
+static double accel_lock(System& s, const Params& p) {
+#ifdef _OPENMP
+    const long n = static_cast<long>(s.n);
+    const double eps2 = p.eps * p.eps;
+    double pot = 0.0;
+    omp_lock_t lock;
+    omp_init_lock(&lock);
+#pragma omp parallel for schedule(runtime)
+    for (long i = 0; i < n; ++i) {
+        double axi = 0, ayi = 0, azi = 0, pei = 0;
+        const double xi = s.x[i], yi = s.y[i], zi = s.z[i], mi = s.m[i];
+        for (long j = 0; j < n; ++j) {
+            const double dx = s.x[j] - xi, dy = s.y[j] - yi, dz = s.z[j] - zi;
+            const double inv = 1.0 / std::sqrt(dx * dx + dy * dy + dz * dz + eps2);
+            const double f = p.G * s.m[j] * inv * inv * inv;
+            axi += f * dx; ayi += f * dy; azi += f * dz;
+            const double pair = -p.G * mi * s.m[j] * inv;
+            if constexpr (G == Grain::Pair) {
+                omp_set_lock(&lock);
+                pot += pair;
+                omp_unset_lock(&lock);
+            } else {
+                pei += pair;
+            }
+        }
+        const double self = p.G * mi * mi / p.eps;
+        s.ax[i] = axi; s.ay[i] = ayi; s.az[i] = azi;
+        const double add = (G == Grain::Pair) ? self : pei + self;
+        omp_set_lock(&lock);
+        pot += add;
+        omp_unset_lock(&lock);
+    }
+    omp_destroy_lock(&lock);
+    return 0.5 * pot;
+#else
+    return accel_seq(s, p);
+#endif
+}
+
 // Each thread keeps a private partial sum; OpenMP combines them once at the end.
 // The grain setting does not matter here (no shared update inside the loop).
 static double accel_reduction(System& s, const Params& p) {
@@ -199,6 +244,8 @@ double compute_accel(System& s, const Params& p, Variant v, Grain g) {
             return g == Grain::Pair ? accel_critical<Grain::Pair>(s, p) : accel_critical<Grain::Body>(s, p);
         case Variant::Atomic:
             return g == Grain::Pair ? accel_atomic<Grain::Pair>(s, p) : accel_atomic<Grain::Body>(s, p);
+        case Variant::Lock:
+            return g == Grain::Pair ? accel_lock<Grain::Pair>(s, p) : accel_lock<Grain::Body>(s, p);
         case Variant::Reduction: return accel_reduction(s, p);
     }
     return 0.0;

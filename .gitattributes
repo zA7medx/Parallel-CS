@@ -1,0 +1,4 @@
+# Keep shell scripts with Unix line endings (they must run on macOS and Linux) and the batch file with Windows ones.
+*.sh   text eol=lf
+*.bat  text eol=crlf
+*.exe  binary
