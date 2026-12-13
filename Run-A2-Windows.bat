@@ -18,5 +18,4 @@ echo      into "Kit summary" (the fields fill themselves), tick "I uploaded", Sa
 echo   Also fill your A2 form on the hub (tab "A2 now") if you have not yet.
 echo ================================================================
 explorer /select,"%~dp0results-a2\%MEMBER%.zip"
-start "" "https://drive.google.com/drive/folders/1dDLe6DLR68CJbNULgFoq2-4xR-ZIZb7F?usp=sharing"
 pause

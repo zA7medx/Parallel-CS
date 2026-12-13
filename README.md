@@ -21,6 +21,9 @@ Direct-summation N-body simulation with softened gravity and a leapfrog integrat
 | `tools/race_lab.cpp` | Assignment 2: two more race conditions (Newton's-third-law accelerations, a close-pair counter), each with critical, atomic, lock and reduction fixes |
 | `tools/run_a2.py`, `Run-A2-Windows.bat` | Assignment 2: runs every experiment on 1, 2, 4, 8 threads and writes the raw CSVs |
 | `tools/a2_results.py` | Assignment 2: summary table and figures from the raw CSVs |
+| `tools/run_s3.py`, `tools/run-s3.sh`, `Run-S3-Windows.bat`, `tools/s3_lab.cpp` | Stage 3 kit: every experiment of the final paper on one machine |
+| `tools/s3_results.py` | Stage 3: tables, checks and figures from every machine's kit run (needs matplotlib) |
+| `.github/workflows/s3-kit.yml` | Stage 3 kit on GitHub's Arm and x86-64 Linux runners (started by hand) |
 | `bin/windows-x64/nbody-omp.exe`, `race-lab.exe` | Prebuilt OpenMP builds for Windows (g++ 15.1.0, `-O2 -fno-math-errno -fopenmp`, static) |
 
 ## Assignment 2: race conditions and synchronisation
@@ -34,6 +37,29 @@ python tools/run_a2.py --out results-a2/<name>            # every experiment (ab
 python tools/a2_results.py --in results-a2/<name> --out figures
 Run-A2-Windows.bat                                        # the same with the prebuilt binaries (needs Python 3)
 ```
+
+## Stage 3 kit
+
+One run on one machine gives every measurement of the final paper: strong scaling (sequential build and the reduction version, N = 1000 to 8000, 1/2/4/8 threads), weak scaling (N = 1000 x sqrt(threads)), the four synchronisation methods per body and per pair, false sharing (`--variant slots`, per-thread sums side by side, against `--variant padded`, each on its own 128-byte block) and loop schedules (`build/s3-lab`: static, static,1, dynamic,16 and guided on the full loop and on the triangular Newton loop, with the per-thread imbalance). 10 steps, 7 repeats, medians; every result is checked against the sequential result (tolerance 1e-9).
+
+```
+Run-S3-Windows.bat                                        # Windows, prebuilt binaries (needs Python 3)
+bash tools/run-s3.sh "YourName"                           # macOS / Linux: builds first (macOS: brew install libomp)
+python tools/run_s3.py --out results-s3/<name> --price-per-hour 0.15 --label "Azure VM"   # cloud: cost per run
+```
+
+It writes `s3_runs.csv`, `s3_schedules.csv`, `s3_checks.json`, `meta.json` and a summary with a `Data:` line, copied to the clipboard.
+
+To make the final paper's tables and figures from every machine:
+
+```
+python tools/s3_results.py                                       # project folders by default
+python tools/s3_results.py --in <folder with result folders or zips> --hub-dir <folder with pasted summaries> --out <folder>
+```
+
+It reads each run's folder or zip (`hub-data.json` + `meta.json`, or only the two CSV files + `meta.json`: the medians are then rebuilt with the kit's own `compact()`), and text files holding the pasted summary block. The newest run per member and machine is used; quick test runs are left out. It writes `S3-results.json`, `S3-results.md`, `S3-results.csv` and `figures/fig-s3-*.png` (300 dpi) and `.svg`: speed-up, efficiency, weak scaling, synchronisation, false sharing, schedules, every machine at N = 8000, and the cost per run when a machine has a price. The derived tables add the efficiency, the Karp-Flatt serial fraction e = (1/S - 1/p) / (1 - 1/p), weak-scaling efficiency T1 / Tp, each method against reduction, slots against padded, and the cost per run. The checks list wrong results, a spread of the repeats over 10%, machines with fewer than 8 threads, Windows on Arm running the x64 binary (emulated), duplicates and missing members.
+
+Arm: all member PCs are x86-64, so the Arm runs come from a cloud VM (`bash tools/run-s3.sh <Name> --price-per-hour <USD> --label "<VM size>"` on Ubuntu 24.04 arm64; the kit builds natively there). `.github/workflows/s3-kit.yml` runs the same kit on GitHub's hosted `ubuntu-24.04-arm` and `ubuntu-24.04` runners when started from the Actions tab (public repository; shared runners, so their times are noisier and have no price).
 
 ## Stage 1 run kit
 

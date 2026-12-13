@@ -45,6 +45,8 @@ const char* variant_name(nb::Variant v) {
         case nb::Variant::Atomic: return "atomic";
         case nb::Variant::Lock: return "lock";
         case nb::Variant::Reduction: return "reduction";
+        case nb::Variant::Slots: return "slots";
+        case nb::Variant::Padded: return "padded";
     }
     return "?";
 }
@@ -55,7 +57,8 @@ void usage() {
         "  --n N               number of bodies (default 2000)\n"
         "  --steps S           time steps (default 100)\n"
         "  --seed K            seed of the input generator (default 12345)\n"
-        "  --variant V         seq | unsafe | critical | atomic | lock | reduction (default seq)\n"
+        "  --variant V         seq | unsafe | critical | atomic | lock | reduction | slots | padded (default seq)\n"
+        "                      slots, padded: per-thread sums side by side, or each on its own cache line (Stage 3)\n"
         "  --grain G           body | pair: how often the shared total is updated (default body)\n"
         "  --threads T         number of OpenMP threads (OpenMP build only)\n"
         "  --schedule S        static | dynamic | guided (default static), --chunk C\n"
@@ -107,6 +110,8 @@ bool parse(int argc, char** argv, Options& o) {
             else if (v == "atomic") o.variant = nb::Variant::Atomic;
             else if (v == "lock") o.variant = nb::Variant::Lock;
             else if (v == "reduction") o.variant = nb::Variant::Reduction;
+            else if (v == "slots") o.variant = nb::Variant::Slots;
+            else if (v == "padded") o.variant = nb::Variant::Padded;
             else { std::fprintf(stderr, "unknown variant: %s\n", v.c_str()); return false; }
         } else { std::fprintf(stderr, "unknown option: %s\n", a.c_str()); return false; }
     }

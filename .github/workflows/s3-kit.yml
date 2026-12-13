@@ -1,0 +1,70 @@
+# Stage 3 kit on GitHub's hosted runners: one Arm (ubuntu-24.04-arm) and one x86-64 (ubuntu-24.04) Linux machine.
+# Backup for the Azure Arm VM. Started by hand only: Actions tab > "S3 kit (GitHub runners)" > Run workflow.
+# Free Arm runners need a public repository. Hosted runners are shared virtual machines, so their times are noisier
+# than a desktop or a dedicated VM: the results are labelled "GitHub runner" and have no price per hour.
+# Each job uploads its results folder (s3_runs.csv, s3_schedules.csv, s3_checks.json, meta.json, hub-data.json,
+# summary.txt, lscpu.txt) as an artifact; download it from the run page and put the folder in the results tool's raw/.
+name: S3 kit (GitHub runners)
+
+on:
+  workflow_dispatch:
+    inputs:
+      quick:
+        description: "Quick test (about 1 minute) instead of the full kit"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  kit:
+    name: S3 kit on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04-arm
+            name: GitHubArm
+            label: GitHub runner ubuntu-24.04-arm
+          - runner: ubuntu-24.04
+            name: GitHubX86
+            label: GitHub runner ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the kit (build.sh and tools/run-s3.sh)
+        run: |
+          f="$(find . -path ./.git -prune -o -path '*/tools/run-s3.sh' -print | head -n 1)"
+          if [ -z "$f" ]; then echo "tools/run-s3.sh is not in this repository: add the Stage 3 kit first."; exit 1; fi
+          echo "KIT=$(cd "$(dirname "$f")/.." && pwd)" >> "$GITHUB_ENV"
+
+      - name: Install the compiler, Python and zip
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q g++ python3 zip
+
+      - name: Show the machine
+        run: |
+          lscpu
+          echo "nproc: $(nproc)"
+          g++ --version | head -n 1
+
+      - name: Run the S3 kit
+        working-directory: ${{ env.KIT }}
+        run: |
+          extra=""
+          if [ "${{ inputs.quick }}" = "true" ]; then extra="--quick"; fi
+          bash tools/run-s3.sh "${{ matrix.name }}" --label "${{ matrix.label }}" $extra
+          lscpu > "results-s3/${{ matrix.name }}/lscpu.txt"
+
+      - name: Upload the results folder
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s3-${{ matrix.name }}
+          path: ${{ env.KIT }}/results-s3/${{ matrix.name }}/
+          if-no-files-found: warn
+          retention-days: 30

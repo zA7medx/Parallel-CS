@@ -14,7 +14,9 @@ enum class Variant {
     Critical,   // updates inside an OpenMP critical section
     Atomic,     // updates with an OpenMP atomic operation
     Lock,       // updates between omp_set_lock / omp_unset_lock (an explicit lock)
-    Reduction   // private partial sums combined by an OpenMP reduction
+    Reduction,  // private partial sums combined by an OpenMP reduction
+    Slots,      // Stage 3: per-thread partial sums side by side in one array (false sharing when updated per pair)
+    Padded      // Stage 3: the same per-thread sums, each on its own 128-byte block (no false sharing)
 };
 
 // How often a thread touches the shared total.

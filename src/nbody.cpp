@@ -1,6 +1,7 @@
 #include "nbody.hpp"
 
 #include <cmath>
+#include <vector>
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -235,6 +236,53 @@ static double accel_reduction(System& s, const Params& p) {
     return 0.5 * pot;
 }
 
+// Stage 3, false-sharing test. Every thread adds into its own slot of a shared array, so there is no data race and
+// no protection is needed. In 'Slots' the slots are 8 bytes apart, so up to 8 (x86-64: 64-byte line) or 16 (Apple
+// M-series: 128-byte line) threads share one cache line: every write by one thread invalidates the line in the
+// other cores (false sharing). In 'Padded' each slot fills its own 128-byte block, so no line is shared.
+// The slot is written through a volatile pointer: one load and one store per update, as a total kept in shared
+// memory has (like the critical and atomic versions), so the compiler cannot keep it in a register. The two versions
+// run the same instructions and differ only in where the slots lie in memory.
+struct alignas(128) PaddedSlot { double v; };
+static_assert(sizeof(PaddedSlot) == 128, "one slot per 128-byte block");
+
+template <Grain G, bool Pad>
+static double accel_slots(System& s, const Params& p) {
+#ifdef _OPENMP
+    const long n = static_cast<long>(s.n);
+    const double eps2 = p.eps * p.eps;
+    const int nt = omp_get_max_threads();
+    std::vector<double> plain(static_cast<std::size_t>(nt), 0.0);
+    std::vector<PaddedSlot> padded(static_cast<std::size_t>(nt), PaddedSlot{0.0});
+#pragma omp parallel
+    {
+        const int t = omp_get_thread_num();
+        volatile double* slot = Pad ? &padded[static_cast<std::size_t>(t)].v : &plain[static_cast<std::size_t>(t)];
+#pragma omp for schedule(runtime)
+        for (long i = 0; i < n; ++i) {
+            double axi = 0, ayi = 0, azi = 0, pei = 0;
+            const double xi = s.x[i], yi = s.y[i], zi = s.z[i], mi = s.m[i];
+            for (long j = 0; j < n; ++j) {
+                const double dx = s.x[j] - xi, dy = s.y[j] - yi, dz = s.z[j] - zi;
+                const double inv = 1.0 / std::sqrt(dx * dx + dy * dy + dz * dz + eps2);
+                const double f = p.G * s.m[j] * inv * inv * inv;
+                axi += f * dx; ayi += f * dy; azi += f * dz;
+                const double pair = -p.G * mi * s.m[j] * inv;
+                if constexpr (G == Grain::Pair) *slot = *slot + pair; else pei += pair;
+            }
+            const double self = p.G * mi * mi / p.eps;
+            s.ax[i] = axi; s.ay[i] = ayi; s.az[i] = azi;
+            *slot = *slot + ((G == Grain::Pair) ? self : pei + self);
+        }
+    }
+    double pot = 0.0;
+    for (int t = 0; t < nt; ++t) pot += Pad ? padded[static_cast<std::size_t>(t)].v : plain[static_cast<std::size_t>(t)];
+    return 0.5 * pot;
+#else
+    return accel_seq(s, p);
+#endif
+}
+
 double compute_accel(System& s, const Params& p, Variant v, Grain g) {
     switch (v) {
         case Variant::Seq: return accel_seq(s, p);
@@ -247,6 +295,10 @@ double compute_accel(System& s, const Params& p, Variant v, Grain g) {
         case Variant::Lock:
             return g == Grain::Pair ? accel_lock<Grain::Pair>(s, p) : accel_lock<Grain::Body>(s, p);
         case Variant::Reduction: return accel_reduction(s, p);
+        case Variant::Slots:
+            return g == Grain::Pair ? accel_slots<Grain::Pair, false>(s, p) : accel_slots<Grain::Body, false>(s, p);
+        case Variant::Padded:
+            return g == Grain::Pair ? accel_slots<Grain::Pair, true>(s, p) : accel_slots<Grain::Body, true>(s, p);
     }
     return 0.0;
 }

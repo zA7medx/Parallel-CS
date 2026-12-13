@@ -30,7 +30,7 @@ from collections import Counter, defaultdict
 
 HERE = pathlib.Path(__file__).resolve()
 ROOT = HERE.parents[3]                      # project folder (tools -> nbody-cpp -> 03-Project-Code -> root)
-STAGE1 = ROOT / "11-Project-Stage1 (due 2026-10-18)"
+STAGE1 = ROOT / "11-Project-Stage1 (submitted 2026-10-18)"
 KIT_SETTINGS = {"steps": 50, "repeats": 5, "seed": 12345}
 PE_TOL = 1e-9                               # relative difference of the final potential energy that counts as "different"
 NAVY, TANGERINE, AQUA, MUTED = "#1B2559", "#FF6B1A", "#0FB5BA", "#6B7280"

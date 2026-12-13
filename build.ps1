@@ -15,4 +15,5 @@ New-Item -ItemType Directory -Force build | Out-Null
 "== omp";   & $cxx @common "-O2" @native "-fopenmp" @src -o build/nbody-omp.exe;              if ($LASTEXITCODE) { throw "omp build failed" }
 "== debug"; & $cxx @common "-Wno-unknown-pragmas" "-O0" "-g" @src -o build/nbody-debug.exe;    if ($LASTEXITCODE) { throw "debug build failed" }
 "== race-lab (Assignment 2)"; & $cxx @common "-O2" @native "-fopenmp" tools/race_lab.cpp src/nbody.cpp -o build/race-lab.exe; if ($LASTEXITCODE) { throw "race-lab build failed" }
+"== s3-lab (Stage 3: loop schedules)"; & $cxx @common "-O2" @native "-fopenmp" tools/s3_lab.cpp src/nbody.cpp -o build/s3-lab.exe; if ($LASTEXITCODE) { throw "s3-lab build failed" }
 Get-ChildItem build | Select-Object Name, Length
